@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Image } from '@tarojs/components'
-import { ArrowLeft, Trash2, Calendar, Tag, FileText, Link as LinkIcon, Video, ExternalLink, Image as ImageIcon } from 'lucide-react-taro'
+import { ArrowLeft, Trash2, Calendar, Tag, FileText, Link as LinkIcon, Video, ExternalLink, Image as ImageIcon, Mic } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -14,7 +14,7 @@ import { zhCN } from 'date-fns/locale'
 interface KnowledgeRecord {
   id: string
   title: string
-  contentType: 'text' | 'image' | 'video' | 'link'
+  contentType: 'text' | 'image' | 'video' | 'link' | 'audio'
   content: string
   mediaUrls?: string[]
   summary?: string
@@ -30,7 +30,8 @@ const contentTypeLabels = {
   text: '文本',
   image: '图片',
   video: '视频',
-  link: '链接'
+  link: '链接',
+  audio: '语音'
 }
 
 export default function DetailPage() {
@@ -240,6 +241,23 @@ export default function DetailPage() {
                           Taro.previewImage({ urls: record.mediaUrls!, current: url })
                         }}
                       />
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {record.contentType === 'audio' && record.mediaUrls && (
+                <View>
+                  <View className="flex items-center gap-2 mb-3">
+                    <Mic size={16} color="#6B7280" />
+                    <Text className="block text-sm font-medium text-gray-700">语音记录</Text>
+                  </View>
+                  <View className="space-y-2">
+                    {record.mediaUrls.map((_, index) => (
+                      <View key={index} className="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2">
+                        <Mic size={18} color="#3B82F6" />
+                        <Text className="block text-sm text-gray-700 flex-1">语音 {index + 1}</Text>
+                      </View>
                     ))}
                   </View>
                 </View>

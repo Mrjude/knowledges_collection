@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
 
 export interface KnowledgeRecord {
   id: string;
   title: string;
-  contentType: 'text' | 'image' | 'video' | 'link';
+  contentType: 'text' | 'image' | 'video' | 'link' | 'audio';
   content: string;
   mediaUrls?: string[];
   summary?: string;
@@ -12,13 +14,58 @@ export interface KnowledgeRecord {
   relatedPapers?: string[];
   source?: string;
   sourceUrl?: string;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: string;
+  updatedAt: string;
 }
 
+const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_FILE = path.join(DATA_DIR, 'knowledge.json');
+
 @Injectable()
-export class KnowledgeService {
+export class KnowledgeService implements OnModuleInit {
   private records: Map<string, KnowledgeRecord> = new Map();
+
+  async onModuleInit() {
+    // 模块初始化时从文件加载数据
+    await this.loadFromFile();
+  }
+
+  private async loadFromFile(): Promise<void> {
+    try {
+      // 确保数据目录存在
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+
+      // 读取数据文件
+      if (fs.existsSync(DATA_FILE)) {
+        const data = fs.readFileSync(DATA_FILE, 'utf-8');
+        const records: KnowledgeRecord[] = JSON.parse(data);
+        records.forEach(record => {
+          this.records.set(record.id, record);
+        });
+        console.log(`[KnowledgeService] 已从文件加载 ${records.length} 条知识记录`);
+      } else {
+        // 创建空文件
+        fs.writeFileSync(DATA_FILE, '[]', 'utf-8');
+        console.log('[KnowledgeService] 创建新的数据文件');
+      }
+    } catch (error) {
+      console.error('[KnowledgeService] 加载数据失败:', error);
+      // 初始化为空
+      fs.writeFileSync(DATA_FILE, '[]', 'utf-8');
+    }
+  }
+
+  private async saveToFile(): Promise<void> {
+    try {
+      const records = Array.from(this.records.values());
+      fs.writeFileSync(DATA_FILE, JSON.stringify(records, null, 2), 'utf-8');
+      console.log(`[KnowledgeService] 已保存 ${records.length} 条知识记录到文件`);
+    } catch (error) {
+      console.error('[KnowledgeService] 保存数据失败:', error);
+    }
+  }
 
   async create(data: {
     title: string;
@@ -31,7 +78,7 @@ export class KnowledgeService {
     source?: string;
     sourceUrl?: string;
   }): Promise<KnowledgeRecord> {
-    const now = new Date();
+    const now = new Date().toISOString();
     const record: KnowledgeRecord = {
       id: randomUUID(),
       title: data.title,
@@ -48,6 +95,7 @@ export class KnowledgeService {
     };
 
     this.records.set(record.id, record);
+    await this.saveToFile();
     return record;
   }
 
@@ -80,14 +128,19 @@ export class KnowledgeService {
     const updated: KnowledgeRecord = {
       ...record,
       ...data,
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     };
 
     this.records.set(id, updated);
+    await this.saveToFile();
     return updated;
   }
 
   async remove(id: string): Promise<boolean> {
-    return this.records.delete(id);
+    const result = this.records.delete(id);
+    if (result) {
+      await this.saveToFile();
+    }
+    return result;
   }
 }

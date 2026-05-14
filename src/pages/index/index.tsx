@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Image } from '@tarojs/components'
-import { Plus, FileText, Image as ImageIcon, Video, Link, Calendar, Tag } from 'lucide-react-taro'
+import { Plus, FileText, Image as ImageIcon, Video, Link, Mic, Calendar, Tag } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -13,7 +13,7 @@ import { zhCN } from 'date-fns/locale'
 interface KnowledgeRecord {
   id: string
   title: string
-  contentType: 'text' | 'image' | 'video' | 'link'
+  contentType: 'text' | 'image' | 'video' | 'link' | 'audio'
   content: string
   mediaUrls?: string[]
   summary?: string
@@ -27,14 +27,16 @@ const contentTypeIcons = {
   text: FileText,
   image: ImageIcon,
   video: Video,
-  link: Link
+  link: Link,
+  audio: Mic
 }
 
 const contentTypeLabels = {
   text: '文本',
   image: '图片',
   video: '视频',
-  link: '链接'
+  link: '链接',
+  audio: '语音'
 }
 
 export default function Index() {

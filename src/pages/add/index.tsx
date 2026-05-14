@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Image } from '@tarojs/components'
-import { ArrowLeft, Upload, X, Link as LinkIcon, FileText, Image as ImageIcon, Video } from 'lucide-react-taro'
+import { ArrowLeft, Upload, X, Link as LinkIcon, FileText, Image as ImageIcon, Video, Mic, Square } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Network } from '@/network'
 
-type ContentType = 'text' | 'image' | 'video' | 'link'
+type ContentType = 'text' | 'image' | 'video' | 'link' | 'audio'
 
 export default function AddPage() {
   const [contentType, setContentType] = useState<ContentType>('text')
@@ -25,7 +25,53 @@ export default function AddPage() {
   const [saving, setSaving] = useState(false)
   const [fetchingLink, setFetchingLink] = useState(false)
 
+  // 录音相关状态
+  const [recorderManager, setRecorderManager] = useState<Taro.RecorderManager | null>(null)
+  const [isRecording, setIsRecording] = useState(false)
+  const [recordDuration, setRecordDuration] = useState(0)
+  const [audioPath, setAudioPath] = useState('')
+
   const isMiniApp = Taro.getEnv() === Taro.ENV_TYPE.WEAPP || Taro.getEnv() === Taro.ENV_TYPE.TT
+
+  // 初始化录音管理器
+  useEffect(() => {
+    if (isMiniApp) {
+      const manager = Taro.getRecorderManager()
+
+      manager.onStart(() => {
+        console.log('录音开始')
+        setIsRecording(true)
+        setRecordDuration(0)
+      })
+
+      manager.onStop((res) => {
+        console.log('录音结束', res.tempFilePath, res.duration)
+        setAudioPath(res.tempFilePath)
+        setIsRecording(false)
+      })
+
+      manager.onError((err) => {
+        console.error('录音错误', err)
+        Taro.showToast({ title: '录音失败', icon: 'none' })
+        setIsRecording(false)
+      })
+
+      setRecorderManager(manager)
+    }
+  }, [isMiniApp])
+
+  // 录音计时器
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval>
+    if (isRecording) {
+      timer = setInterval(() => {
+        setRecordDuration((d) => d + 1)
+      }, 1000)
+    }
+    return () => {
+      if (timer) clearInterval(timer)
+    }
+  }, [isRecording])
 
   const handleBack = () => {
     Taro.navigateBack()
@@ -55,6 +101,52 @@ export default function AddPage() {
     setRelatedPapers(relatedPapers.filter((p) => p !== paper))
   }
 
+  // 开始录音
+  const handleStartRecord = () => {
+    if (!isMiniApp) {
+      Taro.showToast({ title: 'H5端暂不支持录音', icon: 'none' })
+      return
+    }
+
+    recorderManager?.start({
+      format: 'wav',
+      sampleRate: 16000,
+      numberOfChannels: 1
+    })
+  }
+
+  // 停止录音
+  const handleStopRecord = () => {
+    recorderManager?.stop()
+  }
+
+  // 上传录音
+  const handleUploadAudio = async () => {
+    if (!audioPath) return
+
+    try {
+      setUploading(true)
+      const uploadRes = await Network.uploadFile({
+        url: '/api/upload/media',
+        filePath: audioPath,
+        name: 'file'
+      })
+
+      console.log('上传音频响应:', JSON.stringify(uploadRes))
+      const responseData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
+      if (responseData?.data?.url) {
+        setMediaUrls([...mediaUrls, responseData.data.url])
+        setAudioPath('')
+        Taro.showToast({ title: '上传成功', icon: 'success' })
+      }
+    } catch (error) {
+      console.error('上传音频失败:', error)
+      Taro.showToast({ title: '上传失败', icon: 'none' })
+    } finally {
+      setUploading(false)
+    }
+  }
+
   const handleSelectMedia = async () => {
     if (!isMiniApp) {
       Taro.showToast({ title: 'H5端请使用图片链接', icon: 'none' })
@@ -79,7 +171,6 @@ export default function AddPage() {
           })
 
           console.log('上传媒体响应:', JSON.stringify(uploadRes))
-          // 处理响应数据
           const responseData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
           if (responseData?.data?.url) {
             newUrls.push(responseData.data.url)
@@ -181,6 +272,13 @@ export default function AddPage() {
     }
   }
 
+  // 格式化录音时长
+  const formatDuration = (seconds: number) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  }
+
   return (
     <View className="min-h-screen bg-gray-50 pb-24">
       {/* 顶部导航 */}
@@ -222,6 +320,14 @@ export default function AddPage() {
               >
                 <Video size={16} color={contentType === 'video' ? '#fff' : '#374151'} className="mr-1" />
                 视频
+              </Button>
+              <Button
+                variant={contentType === 'audio' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setContentType('audio')}
+              >
+                <Mic size={16} color={contentType === 'audio' ? '#fff' : '#374151'} className="mr-1" />
+                语音
               </Button>
               <Button
                 variant={contentType === 'link' ? 'default' : 'outline'}
@@ -315,6 +421,91 @@ export default function AddPage() {
                         </Text>
                       </>
                     )}
+                  </View>
+                )}
+              </View>
+            )}
+
+            {/* 语音录制 */}
+            {contentType === 'audio' && (
+              <View>
+                {isMiniApp ? (
+                  <View className="space-y-4">
+                    {/* 录音状态展示 */}
+                    <View className="bg-gray-50 rounded-xl p-4 flex flex-col items-center">
+                      {isRecording ? (
+                        <>
+                          <View className="w-16 h-16 rounded-full bg-red-500 flex items-center justify-center mb-2 animate-pulse">
+                            <Mic size={32} color="#fff" />
+                          </View>
+                          <Text className="block text-2xl font-bold text-gray-900">{formatDuration(recordDuration)}</Text>
+                          <Text className="block text-sm text-gray-500 mt-1">录音中...</Text>
+                        </>
+                      ) : audioPath ? (
+                        <>
+                          <View className="w-16 h-16 rounded-full bg-green-500 flex items-center justify-center mb-2">
+                            <Mic size={32} color="#fff" />
+                          </View>
+                          <Text className="block text-lg font-semibold text-gray-900">录音完成</Text>
+                          <Text className="block text-sm text-gray-500 mt-1">时长: {formatDuration(recordDuration)}</Text>
+                        </>
+                      ) : (
+                        <>
+                          <View className="w-16 h-16 rounded-full bg-blue-500 flex items-center justify-center mb-2">
+                            <Mic size={32} color="#fff" />
+                          </View>
+                          <Text className="block text-lg font-semibold text-gray-900">点击开始录音</Text>
+                          <Text className="block text-sm text-gray-500 mt-1">支持最长60秒</Text>
+                        </>
+                      )}
+                    </View>
+
+                    {/* 录音控制按钮 */}
+                    <View className="flex gap-3">
+                      {!isRecording && !audioPath && (
+                        <Button className="flex-1" onClick={handleStartRecord}>
+                          <Mic size={18} color="#fff" className="mr-2" />
+                          开始录音
+                        </Button>
+                      )}
+                      {isRecording && (
+                        <Button className="flex-1" variant="destructive" onClick={handleStopRecord}>
+                          <Square size={18} color="#fff" className="mr-2" />
+                          停止录音
+                        </Button>
+                      )}
+                      {audioPath && !isRecording && (
+                        <>
+                          <Button className="flex-1" variant="outline" onClick={() => { setAudioPath(''); setRecordDuration(0) }}>
+                            重新录音
+                          </Button>
+                          <Button className="flex-1" onClick={handleUploadAudio} disabled={uploading}>
+                            {uploading ? '上传中...' : '保存录音'}
+                          </Button>
+                        </>
+                      )}
+                    </View>
+
+                    {/* 已保存的音频 */}
+                    {mediaUrls.length > 0 && (
+                      <View className="mt-4">
+                        <Text className="block text-sm font-medium text-gray-700 mb-2">已保存的音频</Text>
+                        {mediaUrls.map((_, index) => (
+                          <View key={index} className="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2">
+                            <Mic size={18} color="#3B82F6" />
+                            <Text className="block text-sm text-gray-700 flex-1">音频 {index + 1}</Text>
+                            <X size={16} color="#EF4444" onClick={() => handleRemoveMedia(index)} />
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                ) : (
+                  <View className="flex flex-col items-center justify-center py-12 bg-gray-50 rounded-xl">
+                    <Mic size={48} color="#9CA3AF" />
+                    <Text className="block text-gray-500 text-center mt-3">
+                      语音功能仅在小程序中可用{'\n'}请在微信/抖音小程序中打开
+                    </Text>
                   </View>
                 )}
               </View>

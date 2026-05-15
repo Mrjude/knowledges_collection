@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
-import { View, Text, Image } from '@tarojs/components'
-import { Plus, FileText, Image as ImageIcon, Video, Link, Mic, Calendar, Tag, Search, ChevronDown } from 'lucide-react-taro'
+import { View, Text } from '@tarojs/components'
+import { Plus, FileText, Image as ImageIcon, Video, Link, Mic, Calendar, Tag, Search, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -49,13 +49,7 @@ const allTypes = [
   { value: 'link', label: '链接' }
 ]
 
-// 处理媒体URL（将相对路径转为完整URL）
-const getMediaUrl = (url: string): string => {
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    return url
-  }
-  return `http://localhost:3000${url}`
-}
+const PAGE_SIZE = 10
 
 export default function Index() {
   const [records, setRecords] = useState<KnowledgeRecord[]>([])
@@ -64,6 +58,7 @@ export default function Index() {
   const [searchKeyword, setSearchKeyword] = useState('')
   const [selectedType, setSelectedType] = useState('all')
   const [showTypeDropdown, setShowTypeDropdown] = useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
 
   useEffect(() => {
     fetchRecords()
@@ -125,6 +120,29 @@ export default function Index() {
     }
     return true
   })
+
+  // 分页计算
+  const totalPages = Math.ceil(filteredRecords.length / PAGE_SIZE)
+  const startIndex = (currentPage - 1) * PAGE_SIZE
+  const endIndex = startIndex + PAGE_SIZE
+  const paginatedRecords = filteredRecords.slice(startIndex, endIndex)
+
+  // 当筛选条件改变时重置页码
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchKeyword, selectedType])
+
+  const handlePrevPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1)
+    }
+  }
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1)
+    }
+  }
 
   const TypeIcon = ({ type }: { type: keyof typeof contentTypeIcons }) => {
     const Icon = contentTypeIcons[type]
@@ -248,89 +266,117 @@ export default function Index() {
             )}
           </View>
         ) : (
-          // 列表
-          <View className="space-y-3">
-            {filteredRecords.map((record) => (
-              <Card
-                key={record.id}
-                className="cursor-pointer active:opacity-80"
-                onClick={() => handleViewDetail(record.id)}
-              >
-                <CardContent className="p-4">
-                  {/* 标题行 */}
-                  <View className="flex items-start gap-3 mb-2">
-                    <View className="mt-1">
-                      <TypeIcon type={record.contentType} />
-                    </View>
-                    <View className="flex-1">
-                      <Text className="block text-base font-medium text-gray-900 line-clamp-2">
-                        {record.title || '无标题'}
-                      </Text>
-                    </View>
-                    <Badge variant="secondary" className="shrink-0">
-                      {contentTypeLabels[record.contentType]}
-                    </Badge>
-                  </View>
-
-                  {/* 摘要 */}
-                  {record.summary && (
-                    <Text className="block text-sm text-gray-600 line-clamp-2 mb-3 pl-9">
-                      {record.summary}
-                    </Text>
-                  )}
-
-                  {/* 图片预览 */}
-                  {record.contentType === 'image' && record.mediaUrls && record.mediaUrls.length > 0 && (
-                    <View className="mb-3 pl-9">
-                      <View className="flex gap-2">
-                        {record.mediaUrls.slice(0, 3).map((url, idx) => (
-                          <Image
-                            key={idx}
-                            src={getMediaUrl(url)}
-                            className="w-20 h-20 rounded-lg bg-gray-100"
-                            mode="aspectFill"
-                          />
-                        ))}
-                        {record.mediaUrls.length > 3 && (
-                          <View className="w-20 h-20 rounded-lg bg-gray-100 flex items-center justify-center">
-                            <Text className="block text-sm text-gray-500">
-                              +{record.mediaUrls.length - 3}
-                            </Text>
-                          </View>
-                        )}
+          <>
+            {/* 列表 */}
+            <View className="space-y-3">
+              {paginatedRecords.map((record) => (
+                <Card
+                  key={record.id}
+                  className="cursor-pointer active:opacity-80"
+                  onClick={() => handleViewDetail(record.id)}
+                >
+                  <CardContent className="p-4">
+                    {/* 标题行 */}
+                    <View className="flex items-start gap-3 mb-2">
+                      <View className="mt-1">
+                        <TypeIcon type={record.contentType} />
                       </View>
-                    </View>
-                  )}
-
-                  {/* 底部信息 */}
-                  <View className="flex items-center gap-4 pl-9">
-                    <View className="flex items-center gap-1">
-                      <Calendar size={14} color="#9CA3AF" />
-                      <Text className="block text-xs text-gray-400">
-                        {format(new Date(record.createdAt), 'MM/dd HH:mm', { locale: zhCN })}
-                      </Text>
-                    </View>
-
-                    {record.tags && record.tags.length > 0 && (
-                      <View className="flex items-center gap-1">
-                        <Tag size={14} color="#9CA3AF" />
-                        <Text className="block text-xs text-gray-400">
-                          {record.tags.slice(0, 2).join(', ')}
-                          {record.tags.length > 2 && ` +${record.tags.length - 2}`}
+                      <View className="flex-1">
+                        <Text className="block text-base font-medium text-gray-900 line-clamp-2">
+                          {record.title || '无标题'}
                         </Text>
                       </View>
+                      <Badge variant="secondary" className="shrink-0">
+                        {contentTypeLabels[record.contentType]}
+                      </Badge>
+                    </View>
+
+                    {/* 内容预览 */}
+                    {record.content && (
+                      <Text className="block text-sm text-gray-600 line-clamp-2 mb-3 pl-9">
+                        {record.content}
+                      </Text>
                     )}
 
-                    {record.source && (
-                      <Badge variant="outline" className="text-xs">
-                        {record.source}
-                      </Badge>
+                    {/* 媒体数量提示 */}
+                    {record.mediaUrls && record.mediaUrls.length > 0 && (
+                      <View className="mb-3 pl-9">
+                        <Badge variant="outline" className="text-xs">
+                          {record.contentType === 'image' && `${record.mediaUrls.length} 张图片`}
+                          {record.contentType === 'video' && `${record.mediaUrls.length} 个视频`}
+                          {record.contentType === 'audio' && `${record.mediaUrls.length} 条语音`}
+                        </Badge>
+                      </View>
                     )}
-                  </View>
-                </CardContent>
-              </Card>
-            ))}
-          </View>
+
+                    {/* 底部信息 */}
+                    <View className="flex items-center gap-4 pl-9">
+                      <View className="flex items-center gap-1">
+                        <Calendar size={14} color="#9CA3AF" />
+                        <Text className="block text-xs text-gray-400">
+                          {format(new Date(record.createdAt), 'MM/dd HH:mm', { locale: zhCN })}
+                        </Text>
+                      </View>
+
+                      {record.tags && record.tags.length > 0 && (
+                        <View className="flex items-center gap-1">
+                          <Tag size={14} color="#9CA3AF" />
+                          <Text className="block text-xs text-gray-400">
+                            {record.tags.slice(0, 2).join(', ')}
+                            {record.tags.length > 2 && ` +${record.tags.length - 2}`}
+                          </Text>
+                        </View>
+                      )}
+
+                      {record.source && (
+                        <Badge variant="outline" className="text-xs">
+                          {record.source}
+                        </Badge>
+                      )}
+                    </View>
+                  </CardContent>
+                </Card>
+              ))}
+            </View>
+
+            {/* 分页组件 */}
+            {totalPages > 1 && (
+              <View className="flex items-center justify-center gap-4 mt-6 py-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handlePrevPage}
+                  disabled={currentPage === 1}
+                >
+                  <ChevronLeft size={16} color={currentPage === 1 ? '#9CA3AF' : '#374151'} />
+                  <Text className={`ml-1 ${currentPage === 1 ? 'text-gray-400' : 'text-gray-700'}`}>上一页</Text>
+                </Button>
+
+                <View className="flex items-center gap-2">
+                  <Text className="block text-sm text-gray-700">
+                    第 {currentPage} / {totalPages} 页
+                  </Text>
+                </View>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleNextPage}
+                  disabled={currentPage === totalPages}
+                >
+                  <Text className={`mr-1 ${currentPage === totalPages ? 'text-gray-400' : 'text-gray-700'}`}>下一页</Text>
+                  <ChevronRight size={16} color={currentPage === totalPages ? '#9CA3AF' : '#374151'} />
+                </Button>
+              </View>
+            )}
+
+            {/* 数据统计 */}
+            <View className="text-center mt-4">
+              <Text className="block text-xs text-gray-400">
+                共 {filteredRecords.length} 条记录，当前显示第 {startIndex + 1}-{Math.min(endIndex, filteredRecords.length)} 条
+              </Text>
+            </View>
+          </>
         )}
       </View>
 

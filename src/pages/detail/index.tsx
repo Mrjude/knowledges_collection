@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Image } from '@tarojs/components'
-import { ArrowLeft, Trash2, Calendar, Tag, FileText, Link as LinkIcon, Video, ExternalLink, Image as ImageIcon, Mic } from 'lucide-react-taro'
+import { ArrowLeft, Trash2, Calendar, Tag, FileText, Link as LinkIcon, Video, ExternalLink, Image as ImageIcon, Mic, Play, Pause } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -39,6 +39,17 @@ export default function DetailPage() {
   const [loading, setLoading] = useState(true)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  
+  // 音频播放状态
+  const [playingIndex, setPlayingIndex] = useState<number | null>(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const audioContextRef = useRef<Taro.InnerAudioContext | null>(null)
+  
+  // 平台检测
+  const env = Taro.getEnv()
+  const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
 
   useEffect(() => {
     const { id } = Taro.getCurrentInstance().router?.params || {}
@@ -102,6 +113,81 @@ export default function DetailPage() {
       Taro.navigateTo({ url: `/pages/webview/index?url=${encodeURIComponent(paper)}` })
     }
   }
+  
+  // 格式化时间
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60)
+    const secs = Math.floor(seconds % 60)
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  }
+  
+  // 播放音频
+  const handlePlayAudio = (url: string, index: number) => {
+    if (!isMiniApp) {
+      Taro.showToast({ title: 'H5端暂不支持播放', icon: 'none' })
+      return
+    }
+    
+    // 如果正在播放同一个音频，则暂停
+    if (playingIndex === index && isPlaying) {
+      audioContextRef.current?.pause()
+      setIsPlaying(false)
+      return
+    }
+    
+    // 销毁之前的音频上下文
+    if (audioContextRef.current) {
+      audioContextRef.current.destroy()
+    }
+    
+    // 创建新的音频上下文
+    const audioContext = Taro.createInnerAudioContext()
+    audioContext.src = url
+    audioContextRef.current = audioContext
+    
+    audioContext.onPlay(() => {
+      setIsPlaying(true)
+      setPlayingIndex(index)
+    })
+    
+    audioContext.onPause(() => {
+      setIsPlaying(false)
+    })
+    
+    audioContext.onStop(() => {
+      setIsPlaying(false)
+      setPlayingIndex(null)
+    })
+    
+    audioContext.onEnded(() => {
+      setIsPlaying(false)
+      setPlayingIndex(null)
+      setCurrentTime(0)
+    })
+    
+    audioContext.onTimeUpdate(() => {
+      setCurrentTime(audioContext.currentTime)
+      setDuration(audioContext.duration)
+    })
+    
+    audioContext.onError((err) => {
+      console.error('音频播放错误:', err)
+      Taro.showToast({ title: '播放失败', icon: 'none' })
+      setIsPlaying(false)
+      setPlayingIndex(null)
+    })
+    
+    audioContext.play()
+  }
+  
+  // 组件卸载时清理音频上下文
+  useEffect(() => {
+    return () => {
+      if (audioContextRef.current) {
+        audioContextRef.current.destroy()
+      }
+    }
+  }, [])
 
   return (
     <View className="min-h-screen bg-gray-50 pb-8">
@@ -252,14 +338,63 @@ export default function DetailPage() {
                     <Mic size={16} color="#6B7280" />
                     <Text className="block text-sm font-medium text-gray-700">语音记录</Text>
                   </View>
-                  <View className="space-y-2">
-                    {record.mediaUrls.map((_, index) => (
-                      <View key={index} className="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2">
-                        <Mic size={18} color="#3B82F6" />
-                        <Text className="block text-sm text-gray-700 flex-1">语音 {index + 1}</Text>
-                      </View>
-                    ))}
+                  <View className="space-y-3">
+                    {record.mediaUrls.map((url, index) => {
+                      const isCurrentPlaying = playingIndex === index && isPlaying
+                      const progress = duration > 0 ? (currentTime / duration) * 100 : 0
+                      
+                      return (
+                        <View key={index} className="bg-gray-50 rounded-xl p-3">
+                          <View className="flex items-center gap-3">
+                            {/* 播放按钮 */}
+                            <View 
+                              className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center shrink-0"
+                              onClick={() => handlePlayAudio(url, index)}
+                            >
+                              {isCurrentPlaying ? (
+                                <Pause size={18} color="#ffffff" />
+                              ) : (
+                                <Play size={18} color="#ffffff" />
+                              )}
+                            </View>
+                            
+                            {/* 进度信息 */}
+                            <View className="flex-1">
+                              <Text className="block text-sm font-medium text-gray-800 mb-1">
+                                语音 {index + 1}
+                              </Text>
+                              {isCurrentPlaying ? (
+                                <View>
+                                  {/* 进度条 */}
+                                  <View className="h-1 bg-gray-200 rounded-full overflow-hidden mb-1">
+                                    <View 
+                                      className="h-full bg-blue-500 rounded-full"
+                                      style={{ width: `${progress}%` }}
+                                    />
+                                  </View>
+                                  {/* 时间显示 */}
+                                  <Text className="block text-xs text-gray-500">
+                                    {formatTime(currentTime)} / {formatTime(duration)}
+                                  </Text>
+                                </View>
+                              ) : (
+                                <Text className="block text-xs text-gray-500">
+                                  点击播放
+                                </Text>
+                              )}
+                            </View>
+                          </View>
+                        </View>
+                      )
+                    })}
                   </View>
+                  {!isMiniApp && (
+                    <View className="mt-3 p-3 bg-yellow-50 rounded-lg">
+                      <Text className="block text-xs text-yellow-700 text-center">
+                        语音播放功能仅在小程序中可用
+                      </Text>
+                    </View>
+                  )}
                 </View>
               )}
             </CardContent>

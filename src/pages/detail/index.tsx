@@ -55,6 +55,19 @@ export default function DetailPage() {
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
 
+  // 格式化日期（处理无效日期）
+  const formatDate = (dateStr: string): string => {
+    try {
+      const date = new Date(dateStr)
+      if (Number.isNaN(date.getTime())) {
+        return dateStr || '未知时间'
+      }
+      return format(date, 'yyyy年MM月dd日 HH:mm', { locale: zhCN })
+    } catch {
+      return dateStr || '未知时间'
+    }
+  }
+
   // 获取完整的媒体URL
   const getFullUrl = (url: string): string => {
     if (url.startsWith('http://') || url.startsWith('https://')) {
@@ -368,7 +381,7 @@ export default function DetailPage() {
               <View className="flex items-center gap-1">
                 <Calendar size={14} color="#9CA3AF" />
                 <Text className="block text-xs text-gray-500">
-                  {format(new Date(record.createdAt), 'yyyy年MM月dd日 HH:mm', { locale: zhCN })}
+                  {formatDate(record.createdAt)}
                 </Text>
               </View>
             </View>

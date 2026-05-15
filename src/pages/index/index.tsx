@@ -60,6 +60,19 @@ export default function Index() {
   const [showTypeDropdown, setShowTypeDropdown] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
 
+  // 格式化日期（处理无效日期）
+  const formatDate = (dateStr: string): string => {
+    try {
+      const date = new Date(dateStr)
+      if (Number.isNaN(date.getTime())) {
+        return dateStr || '未知时间'
+      }
+      return format(date, 'MM/dd HH:mm', { locale: zhCN })
+    } catch {
+      return dateStr || '未知时间'
+    }
+  }
+
   useEffect(() => {
     fetchRecords()
   }, [])
@@ -314,7 +327,7 @@ export default function Index() {
                       <View className="flex items-center gap-1">
                         <Calendar size={14} color="#9CA3AF" />
                         <Text className="block text-xs text-gray-400">
-                          {format(new Date(record.createdAt), 'MM/dd HH:mm', { locale: zhCN })}
+                          {formatDate(record.createdAt)}
                         </Text>
                       </View>
 

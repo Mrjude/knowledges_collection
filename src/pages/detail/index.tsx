@@ -47,6 +47,10 @@ export default function DetailPage() {
   const [duration, setDuration] = useState(0)
   const audioContextRef = useRef<Taro.InnerAudioContext | null>(null)
   
+  // 下载后的本地图片路径映射
+  const [downloadedImages, setDownloadedImages] = useState<Record<string, string>>({})
+  const [downloadingImages, setDownloadingImages] = useState<Set<string>>(new Set())
+  
   // 平台检测
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
@@ -59,6 +63,40 @@ export default function DetailPage() {
     // 本地相对路径，转为完整URL
     // 开发环境使用 localhost:3000
     return `http://localhost:3000${url}`
+  }
+
+  // 检查是否是本地服务器URL
+  const isLocalUrl = (url: string): boolean => {
+    return url.startsWith('/api/') || url.includes('localhost') || url.includes('127.0.0.1')
+  }
+
+  // 预览图片
+  const handlePreviewImage = async (url: string) => {
+    const fullUrl = getMediaUrl(url)
+    
+    // 小程序端：对于本地URL，先下载再预览
+    if (isMiniApp && isLocalUrl(url)) {
+      try {
+        Taro.showLoading({ title: '加载中...' })
+        const res = await Network.downloadFile({ url: fullUrl })
+        Taro.hideLoading()
+        if (res.statusCode === 200 && res.tempFilePath) {
+          Taro.previewImage({
+            current: res.tempFilePath,
+            urls: [res.tempFilePath]
+          })
+        }
+      } catch (error) {
+        Taro.hideLoading()
+        Taro.showToast({ title: '图片加载失败', icon: 'none' })
+      }
+    } else {
+      // 外部URL或H5：直接预览
+      Taro.previewImage({
+        current: fullUrl,
+        urls: [fullUrl]
+      })
+    }
   }
 
   useEffect(() => {
@@ -83,6 +121,32 @@ export default function DetailPage() {
       Taro.showToast({ title: '获取详情失败', icon: 'none' })
     } finally {
       setLoading(false)
+    }
+  }
+
+  // 下载图片到本地（用于小程序端显示本地服务器图片）
+  const downloadImage = async (url: string) => {
+    if (!isMiniApp || !isLocalUrl(url) || downloadedImages[url] || downloadingImages.has(url)) {
+      return
+    }
+
+    setDownloadingImages(prev => new Set(prev).add(url))
+    
+    try {
+      const fullUrl = getMediaUrl(url)
+      const res = await Network.downloadFile({ url: fullUrl })
+      
+      if (res.statusCode === 200 && res.tempFilePath) {
+        setDownloadedImages(prev => ({ ...prev, [url]: res.tempFilePath }))
+      }
+    } catch (error) {
+      console.error('下载图片失败:', error)
+    } finally {
+      setDownloadingImages(prev => {
+        const newSet = new Set(prev)
+        newSet.delete(url)
+        return newSet
+      })
     }
   }
 
@@ -113,14 +177,41 @@ export default function DetailPage() {
     }
   }
 
+  // 在应用内打开链接（webview）
   const handleOpenLink = (url: string) => {
+    if (!url) return
     Taro.navigateTo({ url: `/pages/webview/index?url=${encodeURIComponent(url)}` })
+  }
+
+  // 在外部浏览器中打开链接
+  const handleOpenInBrowser = (url: string) => {
+    if (!url) return
+    
+    if (isMiniApp) {
+      // 小程序：复制链接到剪贴板
+      Taro.setClipboardData({
+        data: url,
+        success: () => {
+          Taro.showModal({
+            title: '链接已复制',
+            content: '链接已复制到剪贴板，请在浏览器中粘贴打开',
+            showCancel: false
+          })
+        },
+        fail: () => {
+          Taro.showToast({ title: '复制失败', icon: 'none' })
+        }
+      })
+    } else {
+      // H5：直接打开新窗口
+      window.open(url, '_blank')
+    }
   }
 
   const handleOpenPaper = (paper: string) => {
     // 如果是链接，尝试打开
     if (paper.startsWith('http://') || paper.startsWith('https://')) {
-      Taro.navigateTo({ url: `/pages/webview/index?url=${encodeURIComponent(paper)}` })
+      handleOpenLink(paper)
     }
   }
   
@@ -297,20 +388,31 @@ export default function DetailPage() {
                     <Text className="block text-sm font-medium text-gray-700">链接内容</Text>
                   </View>
                   <View
-                    className="bg-gray-50 rounded-lg p-3"
+                    className="bg-gray-50 rounded-lg p-3 active:bg-gray-100"
                     onClick={() => handleOpenLink(record.content)}
                   >
                     <Text className="block text-sm text-blue-600 break-all">{record.content}</Text>
+                    <Text className="block text-xs text-gray-400 mt-1">点击在应用内预览</Text>
                   </View>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="mt-3"
-                    onClick={() => handleOpenLink(record.content)}
-                  >
-                    <ExternalLink size={14} color="#374151" className="mr-1" />
-                    在浏览器中打开
-                  </Button>
+                  <View className="flex gap-2 mt-3">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => handleOpenLink(record.content)}
+                    >
+                      <Text className="text-sm">应用内打开</Text>
+                    </Button>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => handleOpenInBrowser(record.content)}
+                    >
+                      <ExternalLink size={14} color="#fff" className="mr-1" />
+                      <Text className="text-sm text-white">浏览器打开</Text>
+                    </Button>
+                  </View>
                 </View>
               )}
 
@@ -327,17 +429,47 @@ export default function DetailPage() {
                     </Text>
                   </View>
                   <View className="grid grid-cols-3 gap-2">
-                    {record.mediaUrls.map((url, index) => (
-                      <Image
-                        key={index}
-                        src={getMediaUrl(url)}
-                        className="w-full aspect-square rounded-lg bg-gray-100"
-                        mode="aspectFill"
-                        onClick={() => {
-                          Taro.previewImage({ urls: record.mediaUrls!.map(u => getMediaUrl(u)), current: getMediaUrl(url) })
-                        }}
-                      />
-                    ))}
+                    {record.mediaUrls.map((url, index) => {
+                      const fullUrl = getMediaUrl(url)
+                      const isLocal = isLocalUrl(url)
+                      // 小程序端：使用下载后的本地路径，否则使用原URL
+                      const displayUrl = isMiniApp && isLocal && downloadedImages[url] 
+                        ? downloadedImages[url] 
+                        : fullUrl
+                      const isDownloading = downloadingImages.has(url)
+                      
+                      return (
+                        <View 
+                          key={index} 
+                          className="relative w-full aspect-square rounded-lg bg-gray-100 overflow-hidden"
+                          onClick={() => handlePreviewImage(url)}
+                        >
+                          {isDownloading ? (
+                            <View className="absolute inset-0 flex items-center justify-center">
+                              <Text className="block text-xs text-gray-500">加载中...</Text>
+                            </View>
+                          ) : (
+                            <Image
+                              src={displayUrl}
+                              className="w-full h-full"
+                              mode="aspectFill"
+                              onLoad={() => {
+                                // 图片加载成功，如果是本地URL且未下载，则下载
+                                if (isMiniApp && isLocal && !downloadedImages[url]) {
+                                  downloadImage(url)
+                                }
+                              }}
+                              onError={() => {
+                                // 图片加载失败，尝试下载
+                                if (isMiniApp && isLocal && !downloadedImages[url]) {
+                                  downloadImage(url)
+                                }
+                              }}
+                            />
+                          )}
+                        </View>
+                      )
+                    })}
                   </View>
                 </View>
               )}

@@ -8,6 +8,10 @@ import Taro from '@tarojs/taro'
  * IMPORTANT: 项目已经全局注入 PROJECT_DOMAIN
  * IMPORTANT: 除非你需要添加全局参数，如给所有请求加上 header，否则不能修改此文件
  */
+
+// 进度回调类型
+type ProgressCallback = (progress: number) => void
+
 export namespace Network {
     const createUrl = (url: string): string => {
         if (url.startsWith('http://') || url.startsWith('https://')) {
@@ -23,11 +27,24 @@ export namespace Network {
         })
     }
 
-    export const uploadFile: typeof Taro.uploadFile = option => {
-        return Taro.uploadFile({
+    // 支持进度回调的 uploadFile
+    export const uploadFile = (
+        option: Parameters<typeof Taro.uploadFile>[0],
+        onProgress?: ProgressCallback
+    ): ReturnType<typeof Taro.uploadFile> => {
+        const task = Taro.uploadFile({
             ...option,
             url: createUrl(option.url),
         })
+        
+        // 如果提供了进度回调，监听上传进度
+        if (onProgress) {
+            task.onProgressUpdate((res) => {
+                onProgress(res.progress)
+            })
+        }
+        
+        return task
     }
 
     export const downloadFile: typeof Taro.downloadFile = option => {

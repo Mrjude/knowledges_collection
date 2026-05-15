@@ -21,6 +21,8 @@ export default function AddPage() {
   const [paperInput, setPaperInput] = useState('')
   const [mediaUrls, setMediaUrls] = useState<string[]>([])
   const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(0)
+  const [uploadFileName, setUploadFileName] = useState('')
   const [saving, setSaving] = useState(false)
   const [fetchingLink, setFetchingLink] = useState(false)
 
@@ -125,10 +127,16 @@ export default function AddPage() {
 
     try {
       setUploading(true)
+      setUploadProgress(0)
+      setUploadFileName('音频文件')
+      
       const uploadRes = await Network.uploadFile({
         url: '/api/upload/media',
         filePath: audioPath,
         name: 'file'
+      }, (progress) => {
+        // 进度回调
+        setUploadProgress(progress)
       })
 
       console.log('上传音频响应:', JSON.stringify(uploadRes))
@@ -143,6 +151,8 @@ export default function AddPage() {
       Taro.showToast({ title: '上传失败', icon: 'none' })
     } finally {
       setUploading(false)
+      setUploadProgress(0)
+      setUploadFileName('')
     }
   }
 
@@ -160,13 +170,23 @@ export default function AddPage() {
 
       if (res.tempFiles) {
         setUploading(true)
+        setUploadProgress(0)
         const newUrls: string[] = []
 
-        for (const file of res.tempFiles) {
+        for (let i = 0; i < res.tempFiles.length; i++) {
+          const file = res.tempFiles[i]
+          setUploadFileName(file.tempFilePath.split('/').pop() || `文件 ${i + 1}`)
+          
           const uploadRes = await Network.uploadFile({
             url: '/api/upload/media',
             filePath: file.tempFilePath,
             name: 'file'
+          }, (progress) => {
+            // 进度回调：计算总体进度
+            const totalFiles = res.tempFiles!.length
+            const baseProgress = (i / totalFiles) * 100
+            const currentFileProgress = progress / totalFiles
+            setUploadProgress(Math.round(baseProgress + currentFileProgress))
           })
 
           console.log('上传媒体响应:', JSON.stringify(uploadRes))
@@ -184,6 +204,8 @@ export default function AddPage() {
       Taro.showToast({ title: '选择失败', icon: 'none' })
     } finally {
       setUploading(false)
+      setUploadProgress(0)
+      setUploadFileName('')
     }
   }
 
@@ -404,10 +426,21 @@ export default function AddPage() {
                 {mediaUrls.length < 9 && (
                   <View
                     className="w-full h-24 rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center"
-                    onClick={handleSelectMedia}
+                    onClick={uploading ? undefined : handleSelectMedia}
                   >
                     {uploading ? (
-                      <Text className="block text-sm text-gray-500">上传中...</Text>
+                      <View className="w-full px-4">
+                        <View className="flex items-center justify-between mb-1">
+                          <Text className="block text-xs text-gray-600">上传中: {uploadFileName}</Text>
+                          <Text className="block text-xs font-medium text-blue-600">{uploadProgress}%</Text>
+                        </View>
+                        <View className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                          <View 
+                            className="h-full bg-blue-500 rounded-full"
+                            style={{ width: `${uploadProgress}%` }}
+                          />
+                        </View>
+                      </View>
                     ) : (
                       <>
                         <Upload size={24} color="#9CA3AF" />
@@ -480,6 +513,22 @@ export default function AddPage() {
                         </>
                       )}
                     </View>
+
+                    {/* 上传进度条 */}
+                    {uploading && (
+                      <View className="mt-3 p-3 bg-blue-50 rounded-lg">
+                        <View className="flex items-center justify-between mb-2">
+                          <Text className="block text-sm text-blue-700">正在上传: {uploadFileName}</Text>
+                          <Text className="block text-sm font-medium text-blue-700">{uploadProgress}%</Text>
+                        </View>
+                        <View className="h-2 bg-blue-200 rounded-full overflow-hidden">
+                          <View 
+                            className="h-full bg-blue-500 rounded-full transition-all duration-300"
+                            style={{ width: `${uploadProgress}%` }}
+                          />
+                        </View>
+                      </View>
+                    )}
 
                     {/* 已保存的音频 */}
                     {mediaUrls.length > 0 && (

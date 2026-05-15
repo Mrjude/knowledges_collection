@@ -304,13 +304,6 @@ export default function Index() {
                       </Badge>
                     </View>
 
-                    {/* 内容预览 */}
-                    {record.content && (
-                      <Text className="block text-sm text-gray-600 line-clamp-2 mb-3 pl-9">
-                        {record.content}
-                      </Text>
-                    )}
-
                     {/* 媒体数量提示 */}
                     {record.mediaUrls && record.mediaUrls.length > 0 && (
                       <View className="mb-3 pl-9">

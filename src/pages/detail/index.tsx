@@ -70,9 +70,15 @@ export default function DetailPage() {
 
   // 获取完整的媒体URL
   const getFullUrl = (url: string): string => {
+    // 已经是完整URL
     if (url.startsWith('http://') || url.startsWith('https://')) {
       return url
     }
+    // H5端使用相对路径（通过Vite代理）
+    if (!isMiniApp) {
+      return url
+    }
+    // 小程序端需要完整URL
     return `http://localhost:3000${url}`
   }
 

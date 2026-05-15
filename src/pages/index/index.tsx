@@ -60,6 +60,7 @@ const getMediaUrl = (url: string): string => {
 export default function Index() {
   const [records, setRecords] = useState<KnowledgeRecord[]>([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [searchKeyword, setSearchKeyword] = useState('')
   const [selectedType, setSelectedType] = useState('all')
   const [showTypeDropdown, setShowTypeDropdown] = useState(false)
@@ -67,6 +68,11 @@ export default function Index() {
   useEffect(() => {
     fetchRecords()
   }, [])
+
+  // 下拉刷新
+  Taro.usePullDownRefresh(() => {
+    handleRefresh()
+  })
 
   const fetchRecords = async () => {
     try {
@@ -82,6 +88,16 @@ export default function Index() {
       console.error('获取知识列表失败:', error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleRefresh = async () => {
+    setRefreshing(true)
+    try {
+      await fetchRecords()
+    } finally {
+      setRefreshing(false)
+      Taro.stopPullDownRefresh()
     }
   }
 
@@ -122,12 +138,17 @@ export default function Index() {
       {/* 顶部标题栏 */}
       <View className="bg-white px-4 py-4 border-b border-gray-100">
         <View className="flex items-center justify-between">
-          <Text className="block text-2xl font-bold text-gray-900">知识收藏</Text>
+          <View className="flex items-center gap-2">
+            <Text className="block text-2xl font-bold text-gray-900">知识收藏</Text>
+            {refreshing && (
+              <Text className="block text-xs text-blue-500">刷新中...</Text>
+            )}
+          </View>
           <Button size="icon" onClick={handleAdd}>
             <Plus size={20} color="#fff" />
           </Button>
         </View>
-        <Text className="block text-sm text-gray-500 mt-1">记录你的知识灵感</Text>
+        <Text className="block text-sm text-gray-500 mt-1">下拉刷新 · 记录你的知识灵感</Text>
       </View>
 
       {/* 搜索和筛选栏 */}

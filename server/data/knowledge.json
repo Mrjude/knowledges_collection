@@ -41,5 +41,27 @@
     ],
     "createdAt": "2026-05-15T03:04:35.909Z",
     "updatedAt": "2026-05-15T03:04:35.909Z"
+  },
+  {
+    "id": "936e8159-0611-49cf-89eb-180232712786",
+    "title": "测试语音",
+    "contentType": "audio",
+    "content": "",
+    "createdAt": "2026-05-15T03:28:42.451Z",
+    "updatedAt": "2026-05-15T03:28:42.451Z"
+  },
+  {
+    "id": "3621d7e7-3234-4a50-8c63-7d035f942c62",
+    "title": "本地语音测试",
+    "contentType": "audio",
+    "content": "测试本地音频存储",
+    "mediaUrls": [
+      "/api/upload/file/1778818388981_35ofvk.wav"
+    ],
+    "tags": [
+      "测试"
+    ],
+    "createdAt": "2026-05-15T04:13:20.024Z",
+    "updatedAt": "2026-05-15T04:13:20.024Z"
   }
 ]

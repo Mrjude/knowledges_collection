@@ -15,7 +15,6 @@ export default function AddPage() {
   const [contentType, setContentType] = useState<ContentType>('text')
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [summary, setSummary] = useState('')
   const [tags, setTags] = useState<string[]>([])
   const [tagInput, setTagInput] = useState('')
   const [relatedPapers, setRelatedPapers] = useState<string[]>([])
@@ -221,9 +220,6 @@ export default function AddPage() {
         if (linkData.content && !content) {
           setContent(linkData.content)
         }
-        if (linkData.summary && !summary) {
-          setSummary(linkData.summary)
-        }
         Taro.showToast({ title: '获取成功', icon: 'success' })
       }
     } catch (error) {
@@ -246,7 +242,6 @@ export default function AddPage() {
         title: title.trim(),
         contentType,
         content: content.trim(),
-        summary: summary.trim() || undefined,
         tags: tags.length > 0 ? tags : undefined,
         relatedPapers: relatedPapers.length > 0 ? relatedPapers : undefined,
         mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined
@@ -513,22 +508,7 @@ export default function AddPage() {
           </CardContent>
         </Card>
 
-        {/* 知识梗概 */}
-        <Card>
-          <CardContent className="p-4">
-            <Text className="block text-sm font-medium text-gray-700 mb-2">知识梗概</Text>
-            <View className="bg-white rounded-xl border border-gray-200">
-              <Textarea
-                placeholder="简要总结这条知识的要点..."
-                value={summary}
-                onInput={(e) => setSummary(e.detail.value)}
-                style={{ minHeight: '80px' }}
-              />
-            </View>
-          </CardContent>
-        </Card>
-
-        {/* 标签 */}
+{/* 标签 */}
         <Card>
           <CardContent className="p-4">
             <Text className="block text-sm font-medium text-gray-700 mb-2">标签</Text>

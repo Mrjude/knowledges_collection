@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Image } from '@tarojs/components'
-import { Plus, FileText, Image as ImageIcon, Video, Link, Mic, Calendar, Tag } from 'lucide-react-taro'
+import { Plus, FileText, Image as ImageIcon, Video, Link, Mic, Calendar, Tag, Search, ChevronDown } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Input } from '@/components/ui/input'
 import { Network } from '@/network'
 import { format } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
@@ -39,9 +40,29 @@ const contentTypeLabels = {
   audio: '语音'
 }
 
+const allTypes = [
+  { value: 'all', label: '全部类型' },
+  { value: 'text', label: '文本' },
+  { value: 'image', label: '图片' },
+  { value: 'video', label: '视频' },
+  { value: 'audio', label: '语音' },
+  { value: 'link', label: '链接' }
+]
+
+// 处理媒体URL（将相对路径转为完整URL）
+const getMediaUrl = (url: string): string => {
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return url
+  }
+  return `http://localhost:3000${url}`
+}
+
 export default function Index() {
   const [records, setRecords] = useState<KnowledgeRecord[]>([])
   const [loading, setLoading] = useState(true)
+  const [searchKeyword, setSearchKeyword] = useState('')
+  const [selectedType, setSelectedType] = useState('all')
+  const [showTypeDropdown, setShowTypeDropdown] = useState(false)
 
   useEffect(() => {
     fetchRecords()
@@ -72,10 +93,29 @@ export default function Index() {
     Taro.navigateTo({ url: `/pages/detail/index?id=${id}` })
   }
 
+  // 筛选后的记录
+  const filteredRecords = records.filter((record) => {
+    // 类型筛选
+    if (selectedType !== 'all' && record.contentType !== selectedType) {
+      return false
+    }
+    // 关键词搜索
+    if (searchKeyword.trim()) {
+      const keyword = searchKeyword.toLowerCase()
+      const titleMatch = record.title.toLowerCase().includes(keyword)
+      const contentMatch = record.content.toLowerCase().includes(keyword)
+      const tagMatch = record.tags?.some(tag => tag.toLowerCase().includes(keyword))
+      return titleMatch || contentMatch || tagMatch
+    }
+    return true
+  })
+
   const TypeIcon = ({ type }: { type: keyof typeof contentTypeIcons }) => {
     const Icon = contentTypeIcons[type]
     return <Icon size={16} color="#6B7280" />
   }
+
+  const currentTypeLabel = allTypes.find(t => t.value === selectedType)?.label || '全部类型'
 
   return (
     <View className="min-h-screen bg-gray-50">
@@ -88,6 +128,64 @@ export default function Index() {
           </Button>
         </View>
         <Text className="block text-sm text-gray-500 mt-1">记录你的知识灵感</Text>
+      </View>
+
+      {/* 搜索和筛选栏 */}
+      <View className="bg-white px-4 py-3 border-b border-gray-100">
+        <View className="flex gap-3">
+          {/* 搜索框 */}
+          <View className="flex-1 relative">
+            <View className="absolute left-3 top-1/2 -translate-y-1/2">
+              <Search size={16} color="#9CA3AF" />
+            </View>
+            <View className="bg-gray-50 rounded-lg pl-9 pr-3">
+              <Input
+                placeholder="搜索标题、内容或标签..."
+                value={searchKeyword}
+                onInput={(e) => setSearchKeyword(e.detail.value)}
+                className="bg-transparent"
+              />
+            </View>
+          </View>
+
+          {/* 类型筛选下拉 */}
+          <View className="relative">
+            <View
+              className="flex items-center gap-1 px-3 py-2 bg-gray-50 rounded-lg"
+              onClick={() => setShowTypeDropdown(!showTypeDropdown)}
+            >
+              <Text className="block text-sm text-gray-700">{currentTypeLabel}</Text>
+              <ChevronDown size={16} color="#6B7280" />
+            </View>
+
+            {/* 下拉菜单 */}
+            {showTypeDropdown && (
+              <View className="absolute top-full right-0 mt-1 bg-white rounded-lg shadow-lg border border-gray-100 z-20 min-w-32">
+                {allTypes.map((type) => (
+                  <View
+                    key={type.value}
+                    className={`px-4 py-2 ${selectedType === type.value ? 'bg-blue-50' : ''}`}
+                    onClick={() => {
+                      setSelectedType(type.value)
+                      setShowTypeDropdown(false)
+                    }}
+                  >
+                    <Text className={`block text-sm ${selectedType === type.value ? 'text-blue-600 font-medium' : 'text-gray-700'}`}>
+                      {type.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        </View>
+
+        {/* 筛选结果数量 */}
+        {(searchKeyword || selectedType !== 'all') && (
+          <Text className="block text-xs text-gray-500 mt-2">
+            找到 {filteredRecords.length} 条记录
+          </Text>
+        )}
       </View>
 
       {/* 内容区域 */}
@@ -105,23 +203,33 @@ export default function Index() {
               </Card>
             ))}
           </View>
-        ) : records.length === 0 ? (
+        ) : filteredRecords.length === 0 ? (
           // 空状态
           <View className="flex flex-col items-center justify-center py-16">
             <View className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4">
               <FileText size={32} color="#9CA3AF" />
             </View>
-            <Text className="block text-lg font-medium text-gray-900 mb-2">暂无知识记录</Text>
-            <Text className="block text-sm text-gray-500 mb-6">点击右上角添加按钮开始记录</Text>
-            <Button onClick={handleAdd}>
-              <Plus size={16} color="#fff" className="mr-2" />
-              添加第一条知识
-            </Button>
+            <Text className="block text-lg font-medium text-gray-900 mb-2">
+              {searchKeyword || selectedType !== 'all' ? '没有找到匹配的记录' : '暂无知识记录'}
+            </Text>
+            <Text className="block text-sm text-gray-500 mb-6">
+              {searchKeyword || selectedType !== 'all' ? '试试其他搜索条件' : '点击右上角添加按钮开始记录'}
+            </Text>
+            {(searchKeyword || selectedType !== 'all') ? (
+              <Button variant="outline" onClick={() => { setSearchKeyword(''); setSelectedType('all') }}>
+                清除筛选
+              </Button>
+            ) : (
+              <Button onClick={handleAdd}>
+                <Plus size={16} color="#fff" className="mr-2" />
+                添加第一条知识
+              </Button>
+            )}
           </View>
         ) : (
           // 列表
           <View className="space-y-3">
-            {records.map((record) => (
+            {filteredRecords.map((record) => (
               <Card
                 key={record.id}
                 className="cursor-pointer active:opacity-80"
@@ -157,7 +265,7 @@ export default function Index() {
                         {record.mediaUrls.slice(0, 3).map((url, idx) => (
                           <Image
                             key={idx}
-                            src={url}
+                            src={getMediaUrl(url)}
                             className="w-20 h-20 rounded-lg bg-gray-100"
                             mode="aspectFill"
                           />

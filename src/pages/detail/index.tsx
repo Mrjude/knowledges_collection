@@ -51,6 +51,16 @@ export default function DetailPage() {
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
 
+  // 处理媒体URL（将相对路径转为完整URL）
+  const getMediaUrl = (url: string): string => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url
+    }
+    // 本地相对路径，转为完整URL
+    // 开发环境使用 localhost:3000
+    return `http://localhost:3000${url}`
+  }
+
   useEffect(() => {
     const { id } = Taro.getCurrentInstance().router?.params || {}
     if (id) {
@@ -142,7 +152,7 @@ export default function DetailPage() {
     
     // 创建新的音频上下文
     const audioContext = Taro.createInnerAudioContext()
-    audioContext.src = url
+    audioContext.src = getMediaUrl(url)
     audioContextRef.current = audioContext
     
     audioContext.onPlay(() => {
@@ -320,11 +330,11 @@ export default function DetailPage() {
                     {record.mediaUrls.map((url, index) => (
                       <Image
                         key={index}
-                        src={url}
+                        src={getMediaUrl(url)}
                         className="w-full aspect-square rounded-lg bg-gray-100"
                         mode="aspectFill"
                         onClick={() => {
-                          Taro.previewImage({ urls: record.mediaUrls!, current: url })
+                          Taro.previewImage({ urls: record.mediaUrls!.map(u => getMediaUrl(u)), current: getMediaUrl(url) })
                         }}
                       />
                     ))}

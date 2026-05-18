@@ -20,6 +20,7 @@ export default function AddPage() {
   const [relatedPapers, setRelatedPapers] = useState<string[]>([])
   const [paperInput, setPaperInput] = useState('')
   const [mediaUrls, setMediaUrls] = useState<string[]>([])
+  const [mediaKeys, setMediaKeys] = useState<string[]>([])
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadFileName, setUploadFileName] = useState('')
@@ -143,6 +144,9 @@ export default function AddPage() {
       const responseData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
       if (responseData?.data?.url) {
         setMediaUrls([...mediaUrls, responseData.data.url])
+        if (responseData.data.key) {
+          setMediaKeys([...mediaKeys, responseData.data.key])
+        }
         setAudioPath('')
         Taro.showToast({ title: '上传成功', icon: 'success' })
       }
@@ -172,6 +176,7 @@ export default function AddPage() {
         setUploading(true)
         setUploadProgress(0)
         const newUrls: string[] = []
+        const newKeys: string[] = []
 
         for (let i = 0; i < res.tempFiles.length; i++) {
           const file = res.tempFiles[i]
@@ -194,9 +199,13 @@ export default function AddPage() {
           if (responseData?.data?.url) {
             newUrls.push(responseData.data.url)
           }
+          if (responseData?.data?.fileKey) {
+            newKeys.push(responseData.data.fileKey)
+          }
         }
 
         setMediaUrls([...mediaUrls, ...newUrls])
+        setMediaKeys([...mediaKeys, ...newKeys])
         Taro.showToast({ title: '上传成功', icon: 'success' })
       }
     } catch (error) {
@@ -266,7 +275,8 @@ export default function AddPage() {
         content: content.trim(),
         tags: tags.length > 0 ? tags : undefined,
         relatedPapers: relatedPapers.length > 0 ? relatedPapers : undefined,
-        mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined
+        mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
+        mediaKeys: mediaKeys.length > 0 ? mediaKeys : undefined
       }
 
       const res = await Network.request({

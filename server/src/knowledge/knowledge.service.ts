@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import { S3Storage } from 'coze-coding-dev-sdk';
 
 export interface KnowledgeRecord {
   id: string;
@@ -9,6 +10,7 @@ export interface KnowledgeRecord {
   contentType: 'text' | 'image' | 'video' | 'link' | 'audio';
   content: string;
   mediaUrls?: string[];
+  mediaKeys?: string[]; // 存储对象存储的key
   summary?: string;
   tags?: string[];
   relatedPapers?: string[];
@@ -24,6 +26,18 @@ const DATA_FILE = path.join(DATA_DIR, 'knowledge.json');
 @Injectable()
 export class KnowledgeService implements OnModuleInit {
   private records: Map<string, KnowledgeRecord> = new Map();
+  private storage: S3Storage;
+
+  constructor() {
+    // 初始化对象存储
+    this.storage = new S3Storage({
+      endpointUrl: process.env.COZE_BUCKET_ENDPOINT_URL,
+      accessKey: '',
+      secretKey: '',
+      bucketName: process.env.COZE_BUCKET_NAME,
+      region: 'cn-beijing',
+    });
+  }
 
   async onModuleInit() {
     // 模块初始化时从文件加载数据
@@ -72,6 +86,7 @@ export class KnowledgeService implements OnModuleInit {
     contentType: string;
     content: string;
     mediaUrls?: string[];
+    mediaKeys?: string[];
     summary?: string;
     tags?: string[];
     relatedPapers?: string[];
@@ -85,6 +100,7 @@ export class KnowledgeService implements OnModuleInit {
       contentType: data.contentType as KnowledgeRecord['contentType'],
       content: data.content,
       mediaUrls: data.mediaUrls,
+      mediaKeys: data.mediaKeys,
       summary: data.summary,
       tags: data.tags,
       relatedPapers: data.relatedPapers,
@@ -101,13 +117,47 @@ export class KnowledgeService implements OnModuleInit {
 
   async findAll(): Promise<KnowledgeRecord[]> {
     const records = Array.from(this.records.values());
+    
+    // 为每个记录重新生成签名URL（因为URL可能已过期）
+    for (const record of records) {
+      if (record.mediaKeys && record.mediaKeys.length > 0) {
+        try {
+          record.mediaUrls = await Promise.all(
+            record.mediaKeys.map(key => 
+              this.storage.generatePresignedUrl({ key, expireTime: 30 * 24 * 60 * 60 })
+            )
+          );
+        } catch (error) {
+          console.error(`[KnowledgeService] 生成签名URL失败: ${record.id}`, error);
+        }
+      }
+    }
+    
     return records.sort((a, b) => 
       new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
   }
 
   async findOne(id: string): Promise<KnowledgeRecord | null> {
-    return this.records.get(id) || null;
+    const record = this.records.get(id);
+    if (!record) {
+      return null;
+    }
+    
+    // 重新生成签名URL
+    if (record.mediaKeys && record.mediaKeys.length > 0) {
+      try {
+        record.mediaUrls = await Promise.all(
+          record.mediaKeys.map(key => 
+            this.storage.generatePresignedUrl({ key, expireTime: 30 * 24 * 60 * 60 })
+          )
+        );
+      } catch (error) {
+        console.error(`[KnowledgeService] 生成签名URL失败: ${id}`, error);
+      }
+    }
+    
+    return record;
   }
 
   async update(
@@ -142,26 +192,14 @@ export class KnowledgeService implements OnModuleInit {
       return false;
     }
 
-    // 删除关联的媒体文件
-    if (record.mediaUrls && record.mediaUrls.length > 0) {
-      const mediaDir = path.join(process.cwd(), 'data', 'media');
-      
-      for (const url of record.mediaUrls) {
-        // 从URL中提取文件名
-        // URL格式: /api/upload/file/filename
-        const match = url.match(/\/api\/upload\/file\/(.+)$/);
-        if (match) {
-          const filename = match[1];
-          const filePath = path.join(mediaDir, filename);
-          
-          try {
-            if (fs.existsSync(filePath)) {
-              fs.unlinkSync(filePath);
-              console.log(`[KnowledgeService] 已删除媒体文件: ${filename}`);
-            }
-          } catch (error) {
-            console.error(`[KnowledgeService] 删除媒体文件失败: ${filename}`, error);
-          }
+    // 删除对象存储中的媒体文件
+    if (record.mediaKeys && record.mediaKeys.length > 0) {
+      for (const key of record.mediaKeys) {
+        try {
+          await this.storage.deleteFile({ fileKey: key });
+          console.log(`[KnowledgeService] 已删除对象存储文件: ${key}`);
+        } catch (error) {
+          console.error(`[KnowledgeService] 删除对象存储文件失败: ${key}`, error);
         }
       }
     }

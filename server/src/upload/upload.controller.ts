@@ -12,22 +12,21 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
-import * as fs from 'fs';
-import * as path from 'path';
+import { S3Storage } from 'coze-coding-dev-sdk';
 
 @Controller('upload')
 export class UploadController {
-  private readonly dataDir = path.join(process.cwd(), 'data');
-  private readonly mediaDir = path.join(this.dataDir, 'media');
+  private storage: S3Storage;
 
   constructor() {
-    // 确保目录存在
-    if (!fs.existsSync(this.dataDir)) {
-      fs.mkdirSync(this.dataDir, { recursive: true });
-    }
-    if (!fs.existsSync(this.mediaDir)) {
-      fs.mkdirSync(this.mediaDir, { recursive: true });
-    }
+    // 初始化对象存储
+    this.storage = new S3Storage({
+      endpointUrl: process.env.COZE_BUCKET_ENDPOINT_URL,
+      accessKey: '',
+      secretKey: '',
+      bucketName: process.env.COZE_BUCKET_NAME,
+      region: 'cn-beijing',
+    });
   }
 
   @Post('media')
@@ -70,70 +69,71 @@ export class UploadController {
     }
 
     try {
-      // 生成唯一文件名
-      const ext = file.originalname.split('.').pop() || 'bin';
-      const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
-      const filePath = path.join(this.mediaDir, fileName);
-
-      // 获取文件内容并保存到本地
+      // 获取文件内容
+      let fileContent: Buffer;
       if (file.path) {
-        // 小程序端：文件已保存在临时路径，直接复制
-        fs.copyFileSync(file.path, filePath);
+        // 小程序端：从临时路径读取
+        const fs = await import('fs');
+        fileContent = fs.readFileSync(file.path);
       } else if (file.buffer) {
-        // H5 端：文件在内存中
-        fs.writeFileSync(filePath, file.buffer);
+        // H5端：直接使用buffer
+        fileContent = file.buffer;
       } else {
         throw new BadRequestException('无法获取文件内容');
       }
 
-      console.log('文件已保存到:', filePath);
+      // 上传到对象存储
+      const ext = file.originalname.split('.').pop() || 'bin';
+      const fileName = `knowledge/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
 
-      // 返回本地文件路径（前端通过 /api/upload/file/:filename 访问）
+      const fileKey = await this.storage.uploadFile({
+        fileContent,
+        fileName,
+        contentType: file.mimetype,
+      });
+
+      // 生成签名URL（有效期30天）
+      const url = await this.storage.generatePresignedUrl({
+        key: fileKey,
+        expireTime: 30 * 24 * 60 * 60, // 30天
+      });
+
+      console.log('上传成功:', { fileKey, url });
+
       return {
         code: 200,
-        msg: 'success',
+        msg: '上传成功',
         data: {
-          key: fileName,
-          url: `/api/upload/file/${fileName}`,
-          filename: fileName,
+          url,
+          fileKey,
+          fileName: file.originalname,
+          size: file.size,
+          mimetype: file.mimetype,
         },
       };
     } catch (error) {
       console.error('上传失败:', error);
-      throw new BadRequestException('上传失败: ' + (error as Error).message);
+      throw new BadRequestException('上传失败: ' + error.message);
     }
   }
 
-  // 提供静态文件访问
-  @Get('file/:filename')
-  async getFile(@Param('filename') filename: string, @Res() res: Response) {
-    const filePath = path.join(this.mediaDir, filename);
-
-    if (!fs.existsSync(filePath)) {
-      throw new BadRequestException('文件不存在');
+  // 删除对象存储中的文件
+  async deleteMedia(fileKey: string): Promise<boolean> {
+    try {
+      await this.storage.deleteFile({ fileKey });
+      console.log('删除文件成功:', fileKey);
+      return true;
+    } catch (error) {
+      console.error('删除文件失败:', error);
+      return false;
     }
+  }
 
-    // 根据扩展名设置 Content-Type
-    const ext = filename.split('.').pop()?.toLowerCase() || '';
-    const mimeTypes: Record<string, string> = {
-      jpg: 'image/jpeg',
-      jpeg: 'image/jpeg',
-      png: 'image/png',
-      gif: 'image/gif',
-      webp: 'image/webp',
-      mp4: 'video/mp4',
-      mov: 'video/quicktime',
-      webm: 'video/webm',
-      mp3: 'audio/mpeg',
-      wav: 'audio/wav',
-    };
-
-    const contentType = mimeTypes[ext] || 'application/octet-stream';
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('Access-Control-Allow-Origin', '*');
-
-    // 流式传输文件
-    const fileStream = fs.createReadStream(filePath);
-    fileStream.pipe(res);
+  // 生成签名URL
+  async getSignedUrl(fileKey: string): Promise<string> {
+    return await this.storage.generatePresignedUrl({
+      key: fileKey,
+      expireTime: 30 * 24 * 60 * 60, // 30天
+    });
   }
 }

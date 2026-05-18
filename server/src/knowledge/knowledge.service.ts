@@ -137,6 +137,35 @@ export class KnowledgeService implements OnModuleInit {
   }
 
   async remove(id: string): Promise<boolean> {
+    const record = this.records.get(id);
+    if (!record) {
+      return false;
+    }
+
+    // 删除关联的媒体文件
+    if (record.mediaUrls && record.mediaUrls.length > 0) {
+      const mediaDir = path.join(process.cwd(), 'data', 'media');
+      
+      for (const url of record.mediaUrls) {
+        // 从URL中提取文件名
+        // URL格式: /api/upload/file/filename
+        const match = url.match(/\/api\/upload\/file\/(.+)$/);
+        if (match) {
+          const filename = match[1];
+          const filePath = path.join(mediaDir, filename);
+          
+          try {
+            if (fs.existsSync(filePath)) {
+              fs.unlinkSync(filePath);
+              console.log(`[KnowledgeService] 已删除媒体文件: ${filename}`);
+            }
+          } catch (error) {
+            console.error(`[KnowledgeService] 删除媒体文件失败: ${filename}`, error);
+          }
+        }
+      }
+    }
+
     const result = this.records.delete(id);
     if (result) {
       await this.saveToFile();

@@ -175,7 +175,11 @@ export default function DetailPage() {
         method: 'GET'
       })
       console.log('获取知识详情响应:', res.data)
-      if (res.data?.data) {
+      // 后端返回结构: { code, msg, data: { record } }
+      if (res.data?.data?.record) {
+        setRecord(res.data.data.record)
+      } else if (res.data?.data) {
+        // 兼容旧格式
         setRecord(res.data.data)
       }
     } catch (error) {

@@ -43,28 +43,6 @@
     "updatedAt": "2026-05-15T03:28:42.451Z"
   },
   {
-    "id": "3621d7e7-3234-4a50-8c63-7d035f942c62",
-    "title": "本地语音测试",
-    "contentType": "audio",
-    "content": "测试本地音频存储",
-    "mediaUrls": [
-      "/api/upload/file/1778818388981_35ofvk.wav"
-    ],
-    "tags": [
-      "测试"
-    ],
-    "createdAt": "2026-05-15T04:13:20.024Z",
-    "updatedAt": "2026-05-15T04:13:20.024Z"
-  },
-  {
-    "id": "ebdcbcae-bc11-4577-b186-b2d5279936d6",
-    "title": "测试2",
-    "contentType": "audio",
-    "content": "",
-    "createdAt": "2026-05-15T06:11:14.128Z",
-    "updatedAt": "2026-05-15T06:11:14.128Z"
-  },
-  {
     "id": "74fac3f2-17bf-4bcd-83ba-b5f108392567",
     "title": "llm面试题",
     "contentType": "link",
@@ -73,44 +51,25 @@
     "updatedAt": "2026-05-15T06:25:50.492Z"
   },
   {
-    "id": "220e3e9d-44ba-48f6-ab35-758b11ae3184",
-    "title": "测试图片",
-    "contentType": "image",
-    "content": "",
-    "mediaUrls": [
-      "/api/upload/file/1778826563778_yruahi.png"
-    ],
-    "createdAt": "2026-05-15T06:29:34.750Z",
-    "updatedAt": "2026-05-15T06:29:34.750Z"
-  },
-  {
-    "id": "b04c0e3b-6a4e-43db-8e2f-03aad8cf71a5",
-    "title": "测试视频",
-    "contentType": "video",
-    "content": "",
-    "mediaUrls": [
-      "/api/upload/file/1778826622773_d4a79s.mp4"
-    ],
-    "createdAt": "2026-05-15T06:30:39.262Z",
-    "updatedAt": "2026-05-15T06:30:39.262Z"
-  },
-  {
-    "id": "8b67a282-ef3d-4bf1-a229-eea065f10095",
-    "title": "测试视频2",
-    "contentType": "video",
-    "content": "",
-    "mediaUrls": [
-      "/api/upload/file/1778829751201_fterz8.mp4"
-    ],
-    "createdAt": "2026-05-15T07:22:39.576Z",
-    "updatedAt": "2026-05-15T07:22:39.576Z"
-  },
-  {
     "id": "eb5cccfc-bd71-407a-84ad-9a58cfe1797a",
     "title": "onesearch-v2",
     "contentType": "link",
     "content": "📝快手OneSearch-V2让电商搜索更懂用户 🚀快手电商搜... http://xhslink.com/o/5fW40ir7U3k  保留口令，直达【小红书】围观~",
     "createdAt": "2026-05-15T08:06:53.980Z",
     "updatedAt": "2026-05-15T08:06:53.980Z"
+  },
+  {
+    "id": "933e4da0-6a65-4e71-af20-f5ddac09e0f1",
+    "title": "图片查看测试1",
+    "contentType": "image",
+    "content": "",
+    "mediaUrls": [
+      "https://coze-coding-project.tos.coze.site/coze_storage_7632236862589075471/knowledge/1779071216783_46xkk6_53be774b.jpg?sign=1781663341-e6e52d4ace-0-81bea12ffc93d43f60fa97f839c1675de6d31cd4838b04778fd3f98956495195"
+    ],
+    "mediaKeys": [
+      "knowledge/1779071216783_46xkk6_53be774b.jpg"
+    ],
+    "createdAt": "2026-05-18T02:27:12.550Z",
+    "updatedAt": "2026-05-18T02:27:12.550Z"
   }
 ]

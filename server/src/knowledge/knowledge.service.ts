@@ -2,7 +2,6 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { S3Storage } from 'coze-coding-dev-sdk';
 
 export interface KnowledgeRecord {
   id: string;
@@ -10,7 +9,7 @@ export interface KnowledgeRecord {
   contentType: 'text' | 'image' | 'video' | 'link' | 'audio';
   content: string;
   mediaUrls?: string[];
-  mediaKeys?: string[]; // 存储对象存储的key
+  mediaKeys?: string[]; // 本地文件的相对路径
   summary?: string;
   tags?: string[];
   relatedPapers?: string[];
@@ -21,22 +20,18 @@ export interface KnowledgeRecord {
 }
 
 const DATA_DIR = path.join(process.cwd(), 'data');
+const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const DATA_FILE = path.join(DATA_DIR, 'knowledge.json');
 
 @Injectable()
 export class KnowledgeService implements OnModuleInit {
   private records: Map<string, KnowledgeRecord> = new Map();
-  private storage: S3Storage;
 
   constructor() {
-    // 初始化对象存储
-    this.storage = new S3Storage({
-      endpointUrl: process.env.COZE_BUCKET_ENDPOINT_URL,
-      accessKey: '',
-      secretKey: '',
-      bucketName: process.env.COZE_BUCKET_NAME,
-      region: 'cn-beijing',
-    });
+    // 确保媒体文件目录存在
+    if (!fs.existsSync(MEDIA_DIR)) {
+      fs.mkdirSync(MEDIA_DIR, { recursive: true });
+    }
   }
 
   async onModuleInit() {
@@ -118,18 +113,10 @@ export class KnowledgeService implements OnModuleInit {
   async findAll(): Promise<KnowledgeRecord[]> {
     const records = Array.from(this.records.values());
     
-    // 为每个记录重新生成签名URL（因为URL可能已过期）
+    // 为每个记录生成本地媒体URL
     for (const record of records) {
       if (record.mediaKeys && record.mediaKeys.length > 0) {
-        try {
-          record.mediaUrls = await Promise.all(
-            record.mediaKeys.map(key => 
-              this.storage.generatePresignedUrl({ key, expireTime: 30 * 24 * 60 * 60 })
-            )
-          );
-        } catch (error) {
-          console.error(`[KnowledgeService] 生成签名URL失败: ${record.id}`, error);
-        }
+        record.mediaUrls = record.mediaKeys.map(key => `/api/media/${key}`);
       }
     }
     
@@ -144,17 +131,9 @@ export class KnowledgeService implements OnModuleInit {
       return null;
     }
     
-    // 重新生成签名URL
+    // 生成本地媒体URL
     if (record.mediaKeys && record.mediaKeys.length > 0) {
-      try {
-        record.mediaUrls = await Promise.all(
-          record.mediaKeys.map(key => 
-            this.storage.generatePresignedUrl({ key, expireTime: 30 * 24 * 60 * 60 })
-          )
-        );
-      } catch (error) {
-        console.error(`[KnowledgeService] 生成签名URL失败: ${id}`, error);
-      }
+      record.mediaUrls = record.mediaKeys.map(key => `/api/media/${key}`);
     }
     
     return record;
@@ -192,14 +171,17 @@ export class KnowledgeService implements OnModuleInit {
       return false;
     }
 
-    // 删除对象存储中的媒体文件
+    // 删除本地媒体文件
     if (record.mediaKeys && record.mediaKeys.length > 0) {
       for (const key of record.mediaKeys) {
         try {
-          await this.storage.deleteFile({ fileKey: key });
-          console.log(`[KnowledgeService] 已删除对象存储文件: ${key}`);
+          const filePath = path.join(MEDIA_DIR, key);
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+            console.log(`[KnowledgeService] 已删除本地文件: ${key}`);
+          }
         } catch (error) {
-          console.error(`[KnowledgeService] 删除对象存储文件失败: ${key}`, error);
+          console.error(`[KnowledgeService] 删除本地文件失败: ${key}`, error);
         }
       }
     }

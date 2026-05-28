@@ -48,7 +48,7 @@ const AvatarImage = React.forwardRef<
       ref={ref}
       src={src}
       className={cn(
-        "aspect-square h-full w-full", 
+        "h-full w-full", 
         className, 
         context?.status !== "loaded" && "w-0 h-0 opacity-0 absolute"
       )}

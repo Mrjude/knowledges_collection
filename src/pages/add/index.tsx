@@ -623,7 +623,7 @@ export default function AddPage() {
                 {relatedPapers.map((paper, index) => (
                   <View key={index} className="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2">
                     <LinkIcon size={14} color="#9CA3AF" className="shrink-0" />
-                    <Text className="block text-sm text-gray-700 flex-1 line-clamp-1">{paper}</Text>
+                    <Text className="block text-sm text-gray-700 flex-1" style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{paper}</Text>
                     <X size={14} color="#9CA3AF" className="shrink-0 cursor-pointer" onClick={() => handleRemovePaper(paper)} />
                   </View>
                 ))}

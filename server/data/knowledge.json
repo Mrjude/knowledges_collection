@@ -59,17 +59,35 @@
     "updatedAt": "2026-05-15T08:06:53.980Z"
   },
   {
-    "id": "933e4da0-6a65-4e71-af20-f5ddac09e0f1",
-    "title": "图片查看测试1",
-    "contentType": "image",
-    "content": "",
-    "mediaUrls": [
-      "https://coze-coding-project.tos.coze.site/coze_storage_7632236862589075471/knowledge/1779071216783_46xkk6_53be774b.jpg?sign=1781663341-e6e52d4ace-0-81bea12ffc93d43f60fa97f839c1675de6d31cd4838b04778fd3f98956495195"
-    ],
-    "mediaKeys": [
-      "knowledge/1779071216783_46xkk6_53be774b.jpg"
-    ],
-    "createdAt": "2026-05-18T02:27:12.550Z",
-    "updatedAt": "2026-05-18T02:27:12.550Z"
+    "id": "ff7c8a4a-6d6f-47a6-bae2-29feba46ab1b",
+    "title": "微信小游戏助手（WorkBuddy 版本） | 微信游戏内容服务平台文档",
+    "contentType": "link",
+    "content": "https://gamemp.weixin.qq.com/doc/minigame-helper/guide/workbuddy-plugin.html",
+    "createdAt": "2026-05-19T05:50:59.809Z",
+    "updatedAt": "2026-05-19T05:50:59.809Z"
+  },
+  {
+    "id": "6dfd0548-942d-43c2-91dd-2ceee613cf3e",
+    "title": "首次调用 API | DeepSeek API Docs",
+    "contentType": "link",
+    "content": "https://api-docs.deepseek.com/zh-cn/",
+    "createdAt": "2026-05-22T01:54:45.459Z",
+    "updatedAt": "2026-05-22T01:54:45.459Z"
+  },
+  {
+    "id": "2b3cee8f-bcae-4831-a0e6-2c03c6c13e41",
+    "title": "skills-1",
+    "contentType": "link",
+    "content": "https://github.com/QianWen-AI/qianwen-ai",
+    "createdAt": "2026-05-22T05:59:19.065Z",
+    "updatedAt": "2026-05-22T05:59:19.065Z"
+  },
+  {
+    "id": "ec750806-894c-40fc-9655-c11536d42759",
+    "title": "微信开放文档",
+    "contentType": "link",
+    "content": "https://developers.weixin.qq.com/miniprogram/dev/framework/",
+    "createdAt": "2026-05-22T05:59:29.677Z",
+    "updatedAt": "2026-05-22T05:59:29.677Z"
   }
 ]

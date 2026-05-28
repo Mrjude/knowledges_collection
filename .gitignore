@@ -11,10 +11,13 @@ dist-*/
 # Misc
 .DS_Store
 .env
-# .env.local
+.env.local
 .env.development.local
 .env.test.local
 .env.production.local
+
+# Server data (media files)
+server/data/media/
 
 # Logs
 npm-debug.log*
@@ -33,6 +36,9 @@ pnpm-debug.log*
 
 # Taro specific
 .taro/
+
+# Coze platform
+.cozeproj/
 
 # OS X
 .DS_Store

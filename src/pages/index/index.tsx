@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
-import { Plus, FileText, Image as ImageIcon, Video, Link, Mic, Calendar, Tag, Search, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-taro'
+import { Plus, FileText, Image as ImageIcon, Video, Link, Mic, Calendar, Tag, Search, ChevronDown, ChevronLeft, ChevronRight, BookOpen } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -82,6 +82,11 @@ export default function Index() {
     handleRefresh()
   })
 
+  // 页面显示时刷新（从添加/详情页返回时更新列表）
+  Taro.useDidShow(() => {
+    fetchRecords()
+  })
+
   const fetchRecords = async () => {
     try {
       const res = await Network.request({
@@ -94,6 +99,7 @@ export default function Index() {
       }
     } catch (error) {
       console.error('获取知识列表失败:', error)
+      Taro.showToast({ title: '获取知识列表失败，请检查网络', icon: 'none', duration: 2000 })
     } finally {
       setLoading(false)
     }
@@ -111,6 +117,10 @@ export default function Index() {
 
   const handleAdd = () => {
     Taro.navigateTo({ url: '/pages/add/index' })
+  }
+
+  const handleNovels = () => {
+    Taro.navigateTo({ url: '/pages/novels/index' })
   }
 
   const handleViewDetail = (id: string) => {
@@ -175,9 +185,14 @@ export default function Index() {
               <Text className="block text-xs text-blue-500">刷新中...</Text>
             )}
           </View>
-          <Button size="icon" onClick={handleAdd}>
-            <Plus size={20} color="#fff" />
-          </Button>
+          <View className="flex items-center gap-2">
+            <Button size="icon" variant="outline" onClick={handleNovels}>
+              <BookOpen size={20} color="#374151" />
+            </Button>
+            <Button size="icon" onClick={handleAdd}>
+              <Plus size={20} color="#fff" />
+            </Button>
+          </View>
         </View>
         <Text className="block text-sm text-gray-500 mt-1">下拉刷新 · 记录你的知识灵感</Text>
       </View>
@@ -295,7 +310,7 @@ export default function Index() {
                         <TypeIcon type={record.contentType} />
                       </View>
                       <View className="flex-1">
-                        <Text className="block text-base font-medium text-gray-900 line-clamp-2">
+                        <Text className="block text-base font-medium text-gray-900" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                           {record.title || '无标题'}
                         </Text>
                       </View>

@@ -423,7 +423,7 @@ const { avatar_url } = res.data; // 报错或 undefined
 - RecorderManager：H5 报错 → 检测平台 + useEffect 初始化 + H5 降级
 - 文件上传：H5 readFile 报错 → 用 `Network.uploadFile(tempFilePath)`
 - 后端文件读取：小程序 file.path / H5 file.buffer → 同时支持两种方式
-- H5 上传图片偶发裂开：Coze 平台 SW 拦截 blob fetch → H5 端取原始 File 对象手动构建 FormData 上传，绕过 Taro uploadFile
+- H5 上传图片偶发裂开：部分平台 SW 拦截 blob fetch → H5 端取原始 File 对象手动构建 FormData 上传，绕过 Taro uploadFile
 
 ### 一、强制规范与代码模板
 

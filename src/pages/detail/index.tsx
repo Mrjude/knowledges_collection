@@ -78,8 +78,8 @@ export default function DetailPage() {
     if (!isMiniApp) {
       return url
     }
-    // 小程序端需要完整URL
-    return `http://localhost:3000${url}`
+    // 小程序端需要完整URL，使用 PROJECT_DOMAIN
+    return `${PROJECT_DOMAIN}${url}`
   }
 
   // 检查是否是本地URL
@@ -423,30 +423,34 @@ export default function DetailPage() {
                 <Text className="block text-sm font-medium text-gray-700 mb-3">
                   图片 ({record.mediaUrls.length}张)
                 </Text>
-                <View className="grid grid-cols-2 gap-3">
+                <View style={{ display: 'flex', flexWrap: 'wrap', marginLeft: '-6px' }}>
                   {record.mediaUrls.map((url, idx) => {
                     const displayUrl = getDisplayUrl(url)
                     const isLoading = loadingMedia.has(url)
                     
                     return (
-                      <View key={idx} className="relative">
+                      <View key={idx} style={{ width: '50%', paddingLeft: '6px', marginBottom: '6px' }}>
                         {isLoading ? (
-                          <View className="w-full aspect-square rounded-lg bg-gray-100 flex items-center justify-center">
-                            <Text className="block text-sm text-gray-400">加载中...</Text>
+                          <View className="w-full rounded-lg bg-gray-100 flex items-center justify-center" style={{ paddingBottom: '100%', position: 'relative' }}>
+                            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <Text className="block text-sm text-gray-400">加载中...</Text>
+                            </View>
                           </View>
                         ) : displayUrl ? (
                           <Image
                             src={displayUrl}
-                            className="w-full aspect-square rounded-lg bg-gray-100"
+                            className="w-full rounded-lg bg-gray-100"
                             mode="aspectFill"
+                            style={{ paddingBottom: '100%' }}
                             onClick={() => handlePreviewImage(idx)}
                           />
                         ) : (
                           <View 
-                            className="w-full aspect-square rounded-lg bg-gray-100 flex items-center justify-center cursor-pointer"
+                            className="w-full rounded-lg bg-gray-100 flex items-center justify-center cursor-pointer"
+                            style={{ paddingBottom: '100%', position: 'relative' }}
                             onClick={() => downloadMedia(url, 'image')}
                           >
-                            <View className="text-center">
+                            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} className="text-center">
                               <ImageIcon size={24} color="#9CA3AF" />
                               <Text className="block text-xs text-gray-400 mt-1">点击加载</Text>
                             </View>
